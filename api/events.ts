@@ -1,7 +1,7 @@
 import { Router, type RequestHandler } from 'express';
 import type { Pool } from 'pg';
 import { HttpError, quantity } from './http.ts';
-import { bookTickets } from './booking.ts';
+import { bookTickets, lockEvent, transaction } from './booking.ts';
 
 export const eventFields = 'id, code, name, venue, category, starts_at AS "startsAt", ticket_price AS "ticketPrice", seats_available AS "seatsAvailable"';
 
@@ -72,9 +72,15 @@ export function eventRouter(db: Pool) {
   });
   router.post('/:id/add-seats', adminOnly, async (req,res) => {
     const count = quantity(req.body?.seats, 'Seats');
-    const result = await db.query('UPDATE events SET seats_available = seats_available + $1 WHERE id=$2 RETURNING ' + eventFields, [count,req.params.id]);
-    if (!result.rowCount) throw new HttpError(404,'Event not found.');
-    res.json(result.rows[0]);
+    const event = await transaction(db, async client => {
+      await lockEvent(client,req.params.id);
+      const result = await client.query(`UPDATE events SET seats_available=seats_available+$1 WHERE id=$2
+        AND seats_available::bigint+$1+(SELECT coalesce(sum(tickets),0) FROM bookings WHERE event_id=$2 AND status='confirmed') <= 2147483647
+        RETURNING ${eventFields}`, [count,req.params.id]);
+      if (!result.rowCount) throw new HttpError(409,'Total capacity exceeds the supported range.');
+      return result.rows[0];
+    });
+    res.json(event);
   });
   router.delete('/:id', adminOnly, async (req,res) => {
     const result = await db.query('DELETE FROM events WHERE id=$1',[req.params.id]);

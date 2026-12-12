@@ -43,6 +43,23 @@ export function bookTickets(db: Pool): RequestHandler {
 
 export function bookingRouter(db: Pool) {
   const router = Router();
+  router.post('/:id/cancel', async (req,res) => {
+    const cancelled = await transaction(db, async client => {
+      const owned = await client.query('SELECT event_id FROM bookings WHERE id=$1 AND user_id=$2',
+        [req.params.id,res.locals.userId]);
+      if (!owned.rowCount) throw new HttpError(404,'Booking not found.');
+      const eventId = owned.rows[0].event_id;
+      await lockEvent(client,eventId);
+      const result = await client.query(`UPDATE bookings b SET status='cancelled' FROM events e
+        WHERE b.id=$1 AND e.id=b.event_id AND b.status='confirmed' AND booking_open(e.starts_at,clock_timestamp())
+        RETURNING b.id,b.status,b.tickets`,[req.params.id]);
+      if (!result.rowCount) throw new HttpError(409,'Only a confirmed booking before the event starts can be cancelled.');
+      const booking = result.rows[0];
+      await client.query('UPDATE events SET seats_available=seats_available+$1 WHERE id=$2',[booking.tickets,eventId]);
+      return booking;
+    });
+    res.json(cancelled);
+  });
   router.get('/me', async (_req,res) => {
     const result = await db.query(`SELECT b.id,b.event_id AS "eventId",e.name,e.venue,e.starts_at AS "startsAt",
       b.tickets,b.ticket_price AS "ticketPrice",b.total_price AS "totalPrice",b.booked_at AS "bookedAt",b.status
