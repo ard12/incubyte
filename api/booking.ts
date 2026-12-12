@@ -8,15 +8,18 @@ export function bookTickets(db: Pool): RequestHandler {
     const count = quantity(req.body?.tickets, 'Ticket count');
     const id = String(req.params.id);
     const booking = await transaction(db, async (client) => {
-      await lockEvent(client, id);
+      const available = await lockEvent(client, id);
       const event = await client.query(
         `UPDATE events SET seats_available=seats_available-$2
         WHERE id=$1 AND seats_available >= $2 AND booking_open(starts_at,clock_timestamp())
         RETURNING ticket_price`,
         [id, count],
       );
-      if (!event.rowCount)
-        throw new HttpError(409, 'Booking closed or insufficient seats available.');
+      if (!event.rowCount) {
+        if (available === 0) throw new HttpError(409, 'This event is sold out. No tickets were booked.');
+        if (available < count) throw new HttpError(409, 'Too few seats remain for this quantity. No tickets were booked.');
+        throw new HttpError(409, 'This event has started. No tickets were booked.');
+      }
       const result = await client.query(
         `INSERT INTO bookings(user_id,event_id,tickets,ticket_price)
         VALUES($1,$2,$3,$4) RETURNING id, tickets, ticket_price AS "ticketPrice", total_price AS "totalPrice",
