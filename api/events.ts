@@ -1,6 +1,7 @@
 import { Router, type RequestHandler } from 'express';
 import type { Pool } from 'pg';
 import { HttpError, quantity } from './http.ts';
+import { bookTickets } from './booking.ts';
 
 export const eventFields = 'id, code, name, venue, category, starts_at AS "startsAt", ticket_price AS "ticketPrice", seats_available AS "seatsAvailable"';
 
@@ -22,6 +23,7 @@ function details(body: Record<string, unknown> = {}) {
 
 export function eventRouter(db: Pool) {
   const router = Router();
+  router.post('/:id/book', bookTickets(db));
   router.get(['/', '/search'], async (req,res) => {
     const param = (key: string) => {
       const value = req.query[key];

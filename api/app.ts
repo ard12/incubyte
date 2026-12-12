@@ -1,4 +1,5 @@
 import { eventRouter } from './events.ts';
+import { bookingRouter } from './booking.ts';
 import { handleError } from './http.ts';
 import express from 'express';
 import { hash } from '@node-rs/argon2';
@@ -12,6 +13,7 @@ export function createApp(db: Pool) {
   const session = requireSession(db);
   app.get('/api/auth/me', session, (_req, res) => res.json({ role: res.locals.role }));
   app.use('/api/events', session, eventRouter(db));
+  app.use('/api/bookings', session, bookingRouter(db));
   app.post('/api/auth/register', async (req, res) => {
     const { email, password } = req.body ?? {};
     const address = typeof email === 'string' ? email.trim().toLowerCase() : '';
