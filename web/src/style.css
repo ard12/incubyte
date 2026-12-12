@@ -29,3 +29,20 @@ input { @apply w-full rounded-md border border-[#87988a] bg-white px-3 py-2.5 fo
 .controls input[type=number] { @apply max-w-28; }
 .booking-sheet [role=alert] { @apply my-3 rounded-md bg-[#fae9df] p-3 text-[#812e22]; }
 .booking-sheet [role=status]:not(:empty) { @apply my-3 text-[#315d3e]; }
+.filters { @apply mt-5 rounded-md border border-[#bac7b8] bg-[#f1f4e9] p-4; }
+.filters summary { @apply cursor-pointer font-semibold; }
+.search-grid { @apply mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4; }
+.event-row { @apply grid items-start gap-4 sm:grid-cols-[4rem_1fr_auto]; }
+.event-copy p, .event-copy time, .muted { @apply text-sm text-[#4b5d50]; }
+.event-copy p:last-child { @apply mt-2 font-semibold; }
+.date-stamp { @apply hidden rounded-lg border border-[#bac7b8] bg-[#edf3dd] py-2 text-center leading-tight sm:block; }
+.date-stamp span { @apply block text-xs font-bold uppercase tracking-wider; }
+.date-stamp b { @apply block font-serif text-3xl; }
+.purchase { @apply self-center; }
+.purchase .controls { @apply mt-2; }
+.purchase input { @apply max-w-20; }
+.receipt { @apply my-4 flex gap-8; }
+.receipt dt { @apply text-sm text-[#526256]; }
+.receipt dd { @apply font-semibold; }
+.booking-record .muted { @apply my-3; }
+.empty-state { @apply my-6 border-y border-dashed border-[#a5afa4] py-8; }

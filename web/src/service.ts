@@ -5,6 +5,14 @@ export type BookingEvent = {
   startsAt: string; ticketPrice: string; seatsAvailable: number;
 };
 export const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+export function useNow() {
+  const [now,setNow] = useState(Date.now);
+  useEffect(()=>{
+    const timer=window.setInterval(()=>setNow(Date.now()),500);
+    return ()=>window.clearInterval(timer);
+  },[]);
+  return now;
+}
 export type Api = <T>(path: string, method?: string, body?: unknown, signal?: AbortSignal) => Promise<T>;
 
 export function bookingApi(token:string, onExpired:()=>void): Api {
