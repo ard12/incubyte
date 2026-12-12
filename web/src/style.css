@@ -3,3 +3,29 @@
 body { font-family: "Inter", system-ui, sans-serif; }
 input { @apply w-full rounded-md border border-[#87988a] bg-white px-3 py-2.5 font-normal; }
 :focus-visible { outline: 3px solid #457248; outline-offset: 3px; }
+
+.booking-page { @apply min-h-svh bg-[#e9eee7] px-3 py-5 text-[#172d24] sm:px-6 sm:py-12; }
+.booking-sheet { @apply mx-auto max-w-5xl rounded-xl border border-[#bfccbf] bg-[#fffdf4] shadow-lg; }
+.toolbar { @apply flex flex-wrap items-center justify-between gap-4 border-b border-dashed border-[#a5afa4] px-5 py-5 sm:px-9; }
+.brand { @apply flex items-center gap-3 font-semibold; }
+.brand span { @apply grid size-8 place-items-center rounded-full bg-[#d3ec6a]; }
+.toolbar nav, .controls, .section-title { @apply flex flex-wrap items-end gap-3; }
+.toolbar nav { @apply items-center gap-1; }
+.booking-sheet button { @apply cursor-pointer rounded-md border border-[#92a598] px-3 py-2 font-medium hover:bg-[#e9eee7] disabled:cursor-default disabled:opacity-50; }
+.toolbar button { @apply border-transparent text-sm; }
+.toolbar button[aria-current=page] { @apply bg-[#deeadb]; }
+.booking-sheet .primary { @apply border-[#214d39] bg-[#214d39] text-white hover:bg-[#173c2b]; }
+.sheet-body { @apply p-5 sm:p-9; }
+.section-title { @apply items-center justify-between; }
+.sheet-body h1 { @apply my-3 font-serif text-4xl tracking-tight sm:text-5xl; }
+.sheet-body h2 { @apply my-2 font-serif text-2xl; }
+.records { @apply mt-5 divide-y divide-dashed divide-[#a5afa4] border-y border-[#bfccbf]; }
+.records li { @apply min-w-0 py-5; overflow-wrap: anywhere; }
+.eyebrow { @apply text-sm font-semibold text-[#43614e]; }
+.sheet-body label { @apply grid min-w-0 gap-1 text-sm font-medium; }
+.field-grid { @apply grid grid-cols-1 gap-4 sm:grid-cols-2; }
+.editor { @apply mt-5 rounded-lg border border-[#bfccbf] bg-white/50 p-4 sm:p-6; }
+.controls { @apply mt-4; }
+.controls input[type=number] { @apply max-w-28; }
+.booking-sheet [role=alert] { @apply my-3 rounded-md bg-[#fae9df] p-3 text-[#812e22]; }
+.booking-sheet [role=status]:not(:empty) { @apply my-3 text-[#315d3e]; }
