@@ -12,11 +12,13 @@ export function requireSession(db: Pool): RequestHandler {
     const token = /^Bearer ([A-Za-z0-9_-]{43})$/i.exec(req.get('Authorization') ?? '')?.[1];
     if (token) {
       const { rows } = await db.query(
-        'SELECT user_id FROM sessions WHERE token_hash = $1 AND expires_at > now()',
+        'SELECT user_id, role FROM sessions JOIN users ON users.id = sessions.user_id WHERE token_hash = $1 AND expires_at > now()',
         [tokenHash(token)],
       );
       if (rows.length) {
         res.locals.userId = rows[0].user_id;
+        res.locals.role = rows[0].role;
+        res.set('Cache-Control', 'no-store');
         next();
         return;
       }

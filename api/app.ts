@@ -1,3 +1,5 @@
+import { eventRouter } from './events.ts';
+import { handleError } from './http.ts';
 import express from 'express';
 import { hash } from '@node-rs/argon2';
 import type { Pool } from 'pg';
@@ -7,16 +9,9 @@ export function createApp(db: Pool) {
   const app = express();
   app.use(express.json());
   registerLogin(app, db);
-  app.get('/api/events', requireSession(db), async (_req, res) => {
-    const { rows } = await db.query(`
-      SELECT id, code, name, venue, category, starts_at AS "startsAt",
-             ticket_price AS "ticketPrice", seats_available AS "seatsAvailable"
-      FROM events
-      WHERE starts_at > CURRENT_TIMESTAMP
-      ORDER BY starts_at, code
-    `);
-    res.set('Cache-Control', 'no-store').json(rows);
-  });
+  const session = requireSession(db);
+  app.get('/api/auth/me', session, (_req, res) => res.json({ role: res.locals.role }));
+  app.use('/api/events', session, eventRouter(db));
   app.post('/api/auth/register', async (req, res) => {
     const { email, password } = req.body ?? {};
     const address = typeof email === 'string' ? email.trim().toLowerCase() : '';
@@ -41,5 +36,6 @@ export function createApp(db: Pool) {
     }
     res.status(201).json(rows[0]);
   });
+  app.use(handleError);
   return app;
 }

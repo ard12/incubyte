@@ -7,6 +7,7 @@
   "scripts": {
     "dev:api": "node --env-file-if-exists=.env --watch api/server.ts",
     "dev:web": "vite --config web/vite.config.ts",
+    "admin:grant": "node --env-file-if-exists=.env api/grant-admin.ts",
     "db:migrate": "node --env-file-if-exists=.env api/migrate.ts",
     "build": "tsc --noEmit && vite build --config web/vite.config.ts",
     "test": "node --test --test-concurrency=1 tests/*.test.ts"
