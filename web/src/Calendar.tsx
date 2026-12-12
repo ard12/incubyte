@@ -102,15 +102,16 @@ function Purchase({
   started,
   api,
   refresh,
-  onBookings,
+  onReceipt,
 }: {
   event: BookingEvent;
   started: boolean;
   api: Api;
   refresh: () => void;
-  onBookings: () => void;
+  onReceipt: (bookingId: string) => void;
 }) {
   const [count, setCount] = useState('1');
+  const [bookingId, setBookingId] = useState<string | null>(null);
   const action = useAction();
   const next = useRef<HTMLButtonElement>(null);
   const unavailable = started || event.seatsAvailable === 0;
@@ -137,7 +138,8 @@ function Purchase({
           if (!valid || unavailable) return;
           void action.run(async () => {
             try {
-              await api('events/' + event.id + '/book', 'POST', { tickets });
+              const booking = await api<{ id: string }>('events/' + event.id + '/book', 'POST', { tickets });
+              setBookingId(booking.id);
             } finally {
               refresh();
             }
@@ -169,10 +171,10 @@ function Purchase({
         </button>
       </form>
       {action.error && <p role="alert">{action.error}</p>}
-      {action.notice && (
+      {action.notice && bookingId && (
         <div className="booking-notice">
           <p role="status">{action.notice}</p>
-          <button ref={next} className="text-action" onClick={onBookings}>
+          <button ref={next} className="text-action" onClick={() => onReceipt(bookingId)}>
             View receipt
           </button>
         </div>
@@ -181,7 +183,7 @@ function Purchase({
   );
 }
 
-export function Calendar({ api, onBookings }: { api: Api; onBookings: () => void }) {
+export function Calendar({ api, onReceipt }: { api: Api; onReceipt: (bookingId: string) => void }) {
   const [query, setQuery] = useState(''),
     [revision, refresh] = useState(0),
     [reset, setReset] = useState(0);
@@ -252,7 +254,7 @@ export function Calendar({ api, onBookings }: { api: Api; onBookings: () => void
                   event={event}
                   started={date.getTime() <= now}
                   api={api}
-                  onBookings={onBookings}
+                  onReceipt={onReceipt}
                   refresh={() => refresh((n) => n + 1)}
                 />
               </li>

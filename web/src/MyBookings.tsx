@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { PageTitle } from './Programme.tsx';
 import { dateFormat, useRemote, useAction, useEventClock, type Api } from './service.ts';
 
@@ -18,14 +18,19 @@ function Receipt({
   now,
   api,
   refresh,
+  selected,
 }: {
   item: Booking;
   now: number;
   api: Api;
   refresh: () => void;
+  selected: boolean;
 }) {
   const action = useAction();
   const title = useRef<HTMLHeadingElement>(null);
+  useLayoutEffect(() => {
+    if (selected) title.current?.focus();
+  }, [selected]);
   useEffect(() => {
     if (action.notice && item.status === 'cancelled') title.current?.focus();
   }, [action.notice, item.status]);
@@ -77,7 +82,7 @@ function Receipt({
   );
 }
 
-export function MyBookings({ api, onBrowse }: { api: Api; onBrowse: () => void }) {
+export function MyBookings({ api, receiptId, onBrowse }: { api: Api; receiptId: string | null; onBrowse: () => void }) {
   const [revision, refresh] = useState(0);
   const { data, error } = useRemote<Booking[]>(api, 'bookings/me', revision);
   const now = useEventClock(data);
@@ -101,6 +106,7 @@ export function MyBookings({ api, onBrowse }: { api: Api; onBrowse: () => void }
             <Receipt
               key={item.id}
               item={item}
+              selected={item.id === receiptId}
               now={now}
               api={api}
               refresh={() => refresh((n) => n + 1)}

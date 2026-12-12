@@ -9,6 +9,11 @@ export function Dashboard({ token, onExpired }: { token: string; onExpired: () =
   const api = useMemo(() => bookingApi(token, onExpired), [token, onExpired]);
   const { data: user, error } = useRemote<{ role: string }>(api, 'auth/me');
   const [view, setView] = useState('calendar');
+  const [receiptId, setReceiptId] = useState<string | null>(null);
+  function navigate(view: string, bookingId: string | null = null) {
+    setReceiptId(bookingId);
+    setView(view);
+  }
   return (
     <div className="frame">
       <header className="masthead">
@@ -22,7 +27,7 @@ export function Dashboard({ token, onExpired }: { token: string; onExpired: () =
             <button
               key={key}
               aria-current={view === key ? 'page' : undefined}
-              onClick={() => setView(key)}
+              onClick={() => navigate(key)}
             >
               {label}
             </button>
@@ -34,9 +39,9 @@ export function Dashboard({ token, onExpired }: { token: string; onExpired: () =
         {view === 'admin' && user?.role === 'admin' ? (
           <ManageEvents api={api} />
         ) : view === 'bookings' ? (
-          <MyBookings api={api} onBrowse={() => setView('calendar')} />
+          <MyBookings api={api} receiptId={receiptId} onBrowse={() => navigate('calendar')} />
         ) : (
-          <Calendar api={api} onBookings={() => setView('bookings')} />
+          <Calendar api={api} onReceipt={id => navigate('bookings', id)} />
         )}
       </main>
     </div>
