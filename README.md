@@ -1,48 +1,82 @@
 # Event Ticket Booking
 
-A ticket booking assessment built in small, test-first increments with React, TypeScript, Vite, Tailwind, Express and PostgreSQL.
+A React and Tailwind SPA for browsing performances, reserving tickets and cancelling bookings. Administrators manage the event catalogue and inventory. The Express API uses PostgreSQL for accounts, sessions, events and booking history.
 
-## Local development
+![Upcoming event search](docs/screenshots/event-search.png)
 
-From the repository root, use Node.js 24 and npm. Start PostgreSQL 17 with Docker Compose, or set `DATABASE_URL` in `.env` to an existing development database.
+## Run locally
+
+Use Node.js 24, npm and Docker Compose. From the repository root in PowerShell:
 
 ```powershell
-npm ci
+npm.cmd ci
 Copy-Item .env.example .env
 docker compose up -d --wait db
-npm run db:migrate
-npm run dev:api
+npm.cmd run db:migrate
+npm.cmd run dev:api
 ```
 
-In a second terminal, run `npm run dev:web` and open the URL Vite prints (usually http://127.0.0.1:5173). Vite forwards requests under `/api` to Express on port 3000. Run `npm run build` to check the TypeScript and build the SPA. Use `docker compose stop db` to stop the development database and keep its data.
+In a second terminal run `npm.cmd run dev:web`. Open the address printed by Vite, normally http://127.0.0.1:5173. The development proxy forwards `/api` to Express on port 3000. On macOS or Linux use `npm` and `cp .env.example .env`. Keep an existing configured `.env` when upgrading. With an existing PostgreSQL 17 database, set `DATABASE_URL` and run the migrations directly. `docker compose stop db` preserves the local data.
 
-## Test suite
+## Try both roles
 
-Run `npx playwright install chromium` once, then `npm test`. If Google Chrome is already installed, PowerShell users can set `$env:PLAYWRIGHT_CHANNEL='chrome'` for the current session and skip the browser download. On Linux, `npx playwright install --with-deps chromium` installs the required browser libraries as well.
+1. Register an account in the browser, for example `organizer@example.test`, using your own password.
+2. In a terminal at the repository root, run `npm.cmd run admin:grant -- organizer@example.test`. This local operator command promotes an existing account using the configured database. Log in and choose **Manage events → New event**.
+3. Create a future concert with four seats and a ticket price of 18.75. The management screen also lets you edit details, add seats and delete an unused event.
+4. In a private browser window, register and log in with a different email. Open **Search and filter**, find the concert, select two tickets and choose **Book**. **My bookings** shows the confirmed booking and a total of 37.50.
+5. Choose **Cancel booking**. Return to **Events** to see four available seats again. Each window keeps its own session.
 
-The tests start temporary native PostgreSQL 17 servers, run the application's migrations, and exercise Express over HTTP. Browser tests submit the React forms through Vite's API proxy. Each test file gets a separate on-disk database, removed at shutdown. Run the tests under a regular OS user.
+A new database starts empty. Demo and test customers supply their own credentials. The application creates regular users on public registration.
 
-| Registration check | Red (`e8fa9b7`) | Green |
+| Administrator editor | Customer booking on mobile |
+| --- | --- |
+| ![Event editor](docs/screenshots/event-editor.png) | ![Confirmed mobile booking](docs/screenshots/my-bookings-mobile.png) |
+
+[Administrator catalogue screenshot](docs/screenshots/manage-events.png) · [Verification report](docs/TEST-REPORT.md)
+
+## API
+
+Send JSON request bodies. Protected routes use `Authorization: Bearer <token>`. Login returns a random opaque token valid for one hour. PostgreSQL stores its SHA-256 digest and the browser uses session storage. Session checks read the user's current role from the database.
+
+| Method and route | Access | Behavior |
 | --- | --- | --- |
-| Public API request includes `role: "admin"` | Expected 201, received 404 | 201, saved role is `user`, hash verifies |
-| Visitor submits the SPA form | Email field was missing | Account confirmation shown, saved role is `user`, hash verifies |
+| POST /api/auth/register | Public | Email and password of at least eight characters. Normalizes email and stores an Argon2id hash. Returns 201. |
+| POST /api/auth/login | Public | Verifies credentials and returns a token. Invalid credentials receive 401. |
+| GET /api/auth/me | Signed in | Returns the current role. |
+| GET /api/events | Signed in | Upcoming events sorted by start time and code, including sold-out events. |
+| GET /api/events/search | Signed in | Combines name, venue, category, from, to, minPrice and maxPrice. |
+| GET /api/events/manage | Admin | Lists all events, including past events, for editing. |
+| POST /api/events | Admin | Creates an event with code, name, venue, category, startsAt, ticketPrice and seatsAvailable. |
+| PUT /api/events/:id | Admin | Replaces descriptive fields, start time and price. Existing inventory is preserved. |
+| DELETE /api/events/:id | Admin | Deletes an event with no booking history. Returns 204. |
+| POST /api/events/:id/add-seats | Admin | Adds a positive whole number of seats, e.g. `{"seats":5}`. |
+| POST /api/events/:id/book | Signed in | Books a positive whole number of tickets, e.g. `{"tickets":2}`. Returns 201. |
+| GET /api/bookings/me | Signed in | Lists the caller's bookings with quantities, prices, totals, booking times and status. |
+| POST /api/bookings/:id/cancel | Owner | Cancels a confirmed future booking and returns its tickets. |
 
-The login and dashboard checkpoint adds ten tests. They cover valid and invalid credentials, missing/invalid/expired bearer tokens, empty and seeded event lists, and two Chrome journeys. Browser coverage includes registration through login to the populated dashboard, plus retrying an incorrect password and seeing the empty dashboard. Seed dates are relative to PostgreSQL's clock.
+### Data and boundary decisions
 
-## Public registration
+- Event codes are unique and case-sensitive after trimming. Create and update return 409 on a duplicate.
+- Search text is a case-insensitive literal substring. Date and price bounds are inclusive and may be combined. The SPA interprets date inputs in the browser's local time zone. The API accepts ISO timestamps with offsets. Events cease to be upcoming at their start instant.
+- Ticket prices are nonnegative decimal amounts with two fractional digits. The assessment specifies no currency. PostgreSQL snapshots the price at booking time and computes the total in decimal arithmetic.
+- Booking, seat additions and cancellation lock the relevant event row. Booking and cancellation check the database clock after acquiring the lock. The inventory change and booking change commit together. Additions preserve room to restore outstanding tickets up to the supported integer capacity.
+- Only the booking owner can cancel, strictly before the start. Foreign booking IDs return 404. A repeated cancellation, insufficient inventory or a closed booking window returns 409. Cancelled bookings stay in history. An event with confirmed or cancelled bookings cannot be deleted.
+- Editing an event updates the current name, venue and start time shown to ticket holders. The original purchase price and total stay fixed. The add-seats operation controls inventory independently of editing.
 
-The form sends `POST /api/auth/register` with a JSON object containing `email` and `password` (at least eight characters). The API trims and lowercases the email, stores an Argon2id password hash and lets PostgreSQL assign the `user` role. The insert accepts only the email and password hash. A successful response is HTTP 201 with `id`, `email` and `role`. Invalid input receives HTTP 400 and a duplicate email receives HTTP 409.
+## Tests and build
 
-## Login and upcoming events
+```powershell
+# For an installed Google Chrome
+$env:PLAYWRIGHT_CHANNEL='chrome'
+npm.cmd test
+npm.cmd run typecheck
+npm.cmd run build
+```
 
-For an existing checkout, run `npm run db:migrate` before starting the API. In the SPA, select **Log in**, enter your registered email and password, and submit. A fresh development database shows **No upcoming events.** The suite seeds a past event and two future events to exercise the populated dashboard.
-
-`POST /api/auth/login` takes the same JSON fields as registration. Success returns HTTP 200 with `{ "token": "…" }`. Invalid credentials return HTTP 401. The token is opaque and expires after one hour. PostgreSQL stores its SHA-256 digest. The SPA keeps the token in the tab's session storage.
-
-`GET /api/events` requires an `Authorization: Bearer <token>` header. It returns HTTP 401 when the token is missing, unknown or expired. With a current session it returns a JSON array ordered by start time, with the event code breaking ties. Events leave the list at their start time. Sold-out upcoming events remain visible. Start times are ISO timestamps and ticket prices are decimal strings.
+Alternatively install bundled Chromium with `npx playwright install chromium` and leave `PLAYWRIGHT_CHANNEL` unset. On Linux use `npx playwright install --with-deps chromium` if browser libraries are needed. Run tests under a regular OS user. Each integration test file creates an isolated native PostgreSQL 17 cluster, applies the migrations, and cleans up. The browser journeys run through the Vite proxy and real Express API.
 
 ## My AI Usage
 
-OpenAI Codex read the visible assessment, scaffolded the project and wrote the HTTP and browser tests. It ran them before implementing the migration, registration endpoint and form. The direct database assertions check the role and password hash independently of the HTTP response. Keeping the failing tests in their own commit makes the progression reproducible and helps distinguish a missing feature from a test environment problem.
+OpenAI Codex read the visible assessment, scaffolded the projects, wrote the tests and implemented the application. It ran each new group of failing tests before implementing the feature, kept Red and Green commits separate, and added its co-author trailer to the assisted commits. The browser tests caught a form-switch timing issue and a booking button that remained enabled between clock ticks at the start of an event. PostgreSQL tests drove the event-row locking and the capacity check needed to return previously booked seats. Codex also exercised the setup instructions from a clean source export. Screenshots come from the running application during the two-role browser test.
 
-For the dashboard checkpoint, Codex added and ran the failing tests for login, protected event listing, and the browser journey in three separate increments. The browser run caught a form-switch timing issue that the HTTP tests could not observe.
+**Candidate handoff.** Add your own reflection on how the assistance affected your workflow. Before submission, place the complete native exports or full share links for every assessment chat in `prompts/`, including this session after it ends. The assessment permits redacting credentials, personal information and local paths. The final submission choice (public repository or verified Git bundle) remains with the candidate.
