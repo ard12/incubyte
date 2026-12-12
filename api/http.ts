@@ -22,7 +22,8 @@ export const handleError: ErrorRequestHandler = (error, _req, res, _next) => {
   };
   const mapped = errors[error.code];
   if (mapped) res.status(mapped[0]).json({ error: mapped[1] });
-  else if (error.status === 400 || error.status === 413) res.status(error.status).json({ error: 'Invalid request body.' });
+  else if (error.status === 400 || error.status === 413)
+    res.status(error.status).json({ error: 'Invalid request body.' });
   else {
     console.error(error);
     res.status(500).json({ error: 'Request could not be completed.' });
@@ -30,7 +31,12 @@ export const handleError: ErrorRequestHandler = (error, _req, res, _next) => {
 };
 
 export function quantity(value: unknown, label: string, minimum = 1): number {
-  if (typeof value !== 'number' || !Number.isInteger(value) || value < minimum || value > 2147483647) {
+  if (
+    typeof value !== 'number' ||
+    !Number.isInteger(value) ||
+    value < minimum ||
+    value > 2147483647
+  ) {
     throw new HttpError(400, label + ' must be a whole number from ' + minimum + ' to 2147483647.');
   }
   return value;

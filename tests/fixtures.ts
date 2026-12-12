@@ -19,18 +19,28 @@ export async function account(role = 'user') {
 }
 
 export function sample(overrides = {}) {
-  return { code: randomUUID(), name: 'Nocturne quartet', venue: 'Town Hall', category: 'Concert',
-    startsAt: new Date(Date.now() + 7 * 86400000).toISOString(), ticketPrice: '22.35', seatsAvailable: 4, ...overrides };
+  return {
+    code: randomUUID(),
+    name: 'Nocturne quartet',
+    venue: 'Town Hall',
+    category: 'Concert',
+    startsAt: new Date(Date.now() + 7 * 86400000).toISOString(),
+    ticketPrice: '22.35',
+    seatsAvailable: 4,
+    ...overrides,
+  };
 }
 
 export async function seeded(overrides = {}) {
   const e = sample(overrides);
   const { rows } = await db.query(
     'INSERT INTO events(code,name,venue,category,starts_at,ticket_price,seats_available) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id',
-    [e.code,e.name,e.venue,e.category,e.startsAt,e.ticketPrice,e.seatsAvailable]);
+    [e.code, e.name, e.venue, e.category, e.startsAt, e.ticketPrice, e.seatsAvailable],
+  );
   return { ...e, id: rows[0].id as string };
 }
 
 export async function seats(id: string) {
-  return (await db.query('SELECT seats_available FROM events WHERE id=$1', [id])).rows[0].seats_available;
+  return (await db.query('SELECT seats_available FROM events WHERE id=$1', [id])).rows[0]
+    .seats_available;
 }

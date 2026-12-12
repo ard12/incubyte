@@ -1,10 +1,10 @@
 import { randomBytes } from 'node:crypto';
 import { once } from 'node:events';
-import { mkdtemp } from 'node:fs/promises';
+import { mkdtemp, realpath, rm } from 'node:fs/promises';
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { after, before, type TestContext } from 'node:test';
 import EmbeddedPostgres from 'embedded-postgres';
 import getPort from 'get-port';
@@ -15,6 +15,7 @@ import { createApp } from '../api/app.ts';
 import { migrate } from '../api/database.ts';
 
 let postgres: EmbeddedPostgres;
+let databaseDir: string;
 export let db: Pool;
 let api: Server;
 export let apiUrl: string;
@@ -22,9 +23,10 @@ export let apiUrl: string;
 before(async () => {
   const port = await getPort({ host: '127.0.0.1' });
   const dbPassword = randomBytes(16).toString('hex');
+  databaseDir = await mkdtemp(join(await realpath(tmpdir()), 'tickets-test-'));
   postgres = new EmbeddedPostgres({
-    databaseDir: await mkdtemp(join(tmpdir(), 'tickets-test-')),
-    port, password: dbPassword, persistent: false,
+    databaseDir,
+    port, password: dbPassword, persistent: true,
     onLog: () => {},
   });
   await postgres.initialise();
@@ -41,6 +43,14 @@ after(async () => {
   if (api?.listening) await new Promise<void>(resolve => api.close(() => resolve()));
   await db?.end();
   await postgres?.stop();
+  if (databaseDir) {
+    const target = await realpath(databaseDir);
+    if (target !== databaseDir || dirname(target) !== await realpath(tmpdir())) {
+      throw new Error('Unexpected temporary database path.');
+    }
+    // Windows can briefly retain handles after the PostgreSQL process exits.
+    await rm(target, { recursive: true, maxRetries: 10, retryDelay: 150 });
+  }
 });
 
 export async function openBookingSite(t: TestContext) {
