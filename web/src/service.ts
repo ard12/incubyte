@@ -14,12 +14,29 @@ export const dateFormat = new Intl.DateTimeFormat(undefined, {
   dateStyle: 'medium',
   timeStyle: 'short',
 });
-export function useNow() {
+export function useEventClock(events: { startsAt: string }[] | null) {
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
-    const timer = window.setInterval(() => setNow(Date.now()), 500);
-    return () => window.clearInterval(timer);
-  }, []);
+    let timer: number | undefined;
+    function schedule() {
+      window.clearTimeout(timer);
+      const current = Date.now();
+      setNow(current);
+      let next = Infinity;
+      for (const event of events ?? []) {
+        const start = Date.parse(event.startsAt);
+        if (start > current && start < next) next = start;
+      }
+      // Browser timeout delays are limited to a signed 32-bit integer.
+      if (Number.isFinite(next)) timer = window.setTimeout(schedule, Math.min(next - current, 2147483647));
+    }
+    schedule();
+    document.addEventListener('visibilitychange', schedule);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener('visibilitychange', schedule);
+    };
+  }, [events]);
   return now;
 }
 export type Api = <T>(

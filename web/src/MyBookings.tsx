@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { dateFormat, useRemote, useAction, useNow, type Api } from './service.ts';
+import { dateFormat, useRemote, useAction, useEventClock, type Api } from './service.ts';
 
 type Booking = {
   id: string;
@@ -16,8 +16,8 @@ type Booking = {
 export function MyBookings({ api }: { api: Api }) {
   const [revision, refresh] = useState(0);
   const { data, error } = useRemote<Booking[]>(api, 'bookings/me', revision);
-  const action = useAction(),
-    now = useNow();
+  const action = useAction();
+  const now = useEventClock(data);
   return (
     <>
       <h1>My bookings</h1>

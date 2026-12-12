@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import {
   dateFormat,
   useAction,
-  useNow,
+  useEventClock,
   useRemote,
   type Api,
   type BookingEvent,
@@ -71,7 +71,7 @@ export function Calendar({ api }: { api: Api }) {
     revision,
   );
   const action = useAction();
-  const now = useNow();
+  const now = useEventClock(list.data);
   return (
     <>
       <h1>Upcoming events</h1>
