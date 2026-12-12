@@ -1,0 +1,37 @@
+{
+  "name": "incubyte-event-ticket-booking",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=24.0.0" },
+  "scripts": {
+    "dev:api": "node --env-file-if-exists=.env --watch api/server.ts",
+    "dev:web": "vite --config web/vite.config.ts",
+    "db:migrate": "node --env-file-if-exists=.env api/migrate.ts",
+    "build": "tsc --noEmit && vite build --config web/vite.config.ts",
+    "test": "node --test tests/*.test.ts"
+  },
+  "dependencies": {
+    "@node-rs/argon2": "^2.0.2",
+    "express": "^5.1.0",
+    "node-pg-migrate": "^8.0.0",
+    "pg": "^8.16.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.1.0",
+    "@types/express": "^5.0.0",
+    "@types/node": "^24.0.0",
+    "@types/pg": "^8.15.0",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "@vitejs/plugin-react": "^5.1.0",
+    "embedded-postgres": "17.12.0-beta.19",
+    "get-port": "^7.1.0",
+    "playwright": "^1.56.0",
+    "tailwindcss": "^4.1.0",
+    "typescript": "~5.9.3",
+    "vite": "^7.2.0"
+  }
+}
