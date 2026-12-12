@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test, type TestContext } from 'node:test';
 import { randomBytes } from 'node:crypto';
-import { apiUrl, db } from './support.ts';
+import { apiUrl, db, openBookingSite } from './support.ts';
 
 const password = 'concert passphrase';
 
@@ -47,7 +47,7 @@ function getEvents(token?: string) {
 }
 
 for (const state of ['missing', 'invalid', 'expired'] as const) {
-  test(`events denies access with a ${state} token`, async () => {
+  test(`events denies access when the token is ${state}`, async () => {
     let token: string | undefined;
     if (state === 'invalid') token = randomBytes(32).toString('base64url');
     if (state === 'expired') {
@@ -71,7 +71,7 @@ test('a current session can request an empty events list', async () => {
   assert.deepEqual(await response.json(), []);
 });
 
-async function seedEvents() {
+async function seedEvents(t: TestContext) {
   const { rows } = await db.query(`
     INSERT INTO events (code, name, venue, category, starts_at, ticket_price, seats_available)
     VALUES ('LATE', 'Closing concert', 'West Hall', 'Music', now() + interval '2 days', 18.00, 0),
@@ -79,13 +79,15 @@ async function seedEvents() {
            ('SOON', 'Afternoon recital', 'East Hall', 'Music', now() + interval '1 day', 15.50, 4)
     RETURNING id, code, starts_at
   `);
+  t.after(async () => {
+    await db.query('DELETE FROM events WHERE id = ANY($1::uuid[])', [rows.map(row => row.id)]);
+  });
   return rows;
 }
 
 test('events lists only upcoming performances in date order with ticket details', async t => {
   const token = await loginNewUser('calendar@example.test');
-  const seeds = await seedEvents();
-  t.after(() => db.query('DELETE FROM events WHERE code IN (\'LATE\', \'PAST\', \'SOON\')').then(() => {}));
+  const seeds = await seedEvents(t);
   const response = await getEvents(token);
   assert.equal(response.status, 200);
   const events = await response.json();
@@ -95,4 +97,39 @@ test('events lists only upcoming performances in date order with ticket details'
     id: first.id, code: 'SOON', name: 'Afternoon recital', venue: 'East Hall', category: 'Music',
     startsAt: first.starts_at.toISOString(), ticketPrice: '15.50', seatsAvailable: 4,
   });
+});
+
+test('a visitor registers, logs in and sees upcoming events in the browser', async t => {
+  await seedEvents(t);
+  const page = await openBookingSite(t);
+  const email = 'concertgoer@example.test';
+  await page.getByLabel('Email').fill(email);
+  await page.getByLabel('Password').fill(password);
+  await page.getByRole('button', { name: 'Create account' }).click();
+  await page.getByText('Account created.').waitFor();
+  await page.getByRole('link', { name: 'Log in' }).click();
+  await page.getByLabel('Email').fill(email);
+  await page.getByLabel('Password').fill(password);
+  await page.getByRole('button', { name: 'Log in' }).click();
+  await page.getByRole('heading', { name: 'Upcoming events' }).waitFor();
+  await page.getByRole('heading', { name: 'Closing concert' }).waitFor();
+  assert.deepEqual(await page.getByRole('listitem').getByRole('heading').allTextContents(),
+    ['Afternoon recital', 'Closing concert']);
+  assert.equal(await page.getByText('Yesterday in concert').count(), 0);
+});
+
+test('the browser supports a login retry and shows the empty dashboard', async t => {
+  const email = 'quiet-calendar@example.test';
+  assert.equal((await postCredentials('register', email)).status, 201);
+  const page = await openBookingSite(t);
+  await page.getByRole('link', { name: 'Log in' }).click();
+  await page.getByLabel('Email').fill(email);
+  await page.getByLabel('Password').fill('incorrect password');
+  await page.getByRole('button', { name: 'Log in' }).click();
+  await page.getByRole('alert').getByText('Invalid email or password.').waitFor();
+  await page.getByLabel('Password').fill(password);
+  await page.getByRole('button', { name: 'Log in' }).click();
+  await page.getByRole('heading', { name: 'Upcoming events' }).waitFor();
+  await page.getByText('No upcoming events.').waitFor();
+  assert.equal(await page.getByRole('listitem').count(), 0);
 });
