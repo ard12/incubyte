@@ -22,8 +22,36 @@ function details(body: Record<string, unknown> = {}) {
 
 export function eventRouter(db: Pool) {
   const router = Router();
-  router.get('/', async (_req,res) => {
-    const { rows } = await db.query('SELECT ' + eventFields + ' FROM events WHERE starts_at > now() ORDER BY starts_at, code');
+  router.get(['/', '/search'], async (req,res) => {
+    const param = (key: string) => {
+      const value = req.query[key];
+      if (value === undefined || value === '') return null;
+      if (typeof value !== 'string' || value.includes('\0')) throw new HttpError(400, 'Invalid ' + key + ' filter.');
+      return value.trim();
+    };
+    const date = (key: string) => {
+      const value = param(key);
+      if (value === null) return null;
+      if (!Number.isFinite(Date.parse(value))) throw new HttpError(400,'Invalid date range.');
+      return new Date(value);
+    };
+    const price = (key: string) => {
+      const value = param(key);
+      if (value === null) return null;
+      if (!/^\d{1,10}(\.\d{1,2})?$/.test(value)) throw new HttpError(400,'Invalid price range.');
+      return Number(value);
+    };
+    const from = date('from'), to = date('to'), min = price('minPrice'), max = price('maxPrice');
+    if ((from && to && from > to) || (min !== null && max !== null && min > max)) throw new HttpError(400, 'Range bounds are reversed.');
+    const { rows } = await db.query(`SELECT ${eventFields} FROM events WHERE starts_at > now()
+      AND strpos(lower(name), lower(coalesce($1,''))) > 0
+      AND strpos(lower(venue), lower(coalesce($2,''))) > 0
+      AND strpos(lower(category), lower(coalesce($3,''))) > 0
+      AND ($4::timestamptz IS NULL OR starts_at >= $4)
+      AND ($5::timestamptz IS NULL OR starts_at <= $5)
+      AND ($6::numeric IS NULL OR ticket_price >= $6)
+      AND ($7::numeric IS NULL OR ticket_price <= $7)
+      ORDER BY starts_at, code`, [param('name'),param('venue'),param('category'),from,to,min,max]);
     res.json(rows);
   });
   router.get('/manage', adminOnly, async (_req,res) => {
