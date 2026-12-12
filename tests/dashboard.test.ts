@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { apiUrl } from './support.ts';
+import { randomBytes } from 'node:crypto';
+import { apiUrl, db } from './support.ts';
 
 const password = 'concert passphrase';
 
@@ -31,3 +32,67 @@ for (const scenario of ['wrong password', 'unknown account'] as const) {
     assert.deepEqual(await response.json(), { error: 'Invalid email or password.' });
   });
 }
+
+async function loginNewUser(email: string) {
+  assert.equal((await postCredentials('register', email)).status, 201);
+  const login = await postCredentials('login', email);
+  assert.equal(login.status, 200);
+  return (await login.json()).token as string;
+}
+
+function getEvents(token?: string) {
+  return fetch(`${apiUrl}/api/events`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+}
+
+for (const state of ['missing', 'invalid', 'expired'] as const) {
+  test(`events denies access with a ${state} token`, async () => {
+    let token: string | undefined;
+    if (state === 'invalid') token = randomBytes(32).toString('base64url');
+    if (state === 'expired') {
+      const email = 'expired@example.test';
+      token = await loginNewUser(email);
+      const result = await db.query(
+        `UPDATE sessions SET expires_at = now() - interval '1 second'
+         WHERE user_id = (SELECT id FROM users WHERE email = $1)`, [email],
+      );
+      assert.equal(result.rowCount, 1);
+    }
+    const response = await getEvents(token);
+    assert.equal(response.status, 401);
+    assert.equal(response.headers.get('www-authenticate'), 'Bearer');
+  });
+}
+
+test('a current session can request an empty events list', async () => {
+  const response = await getEvents(await loginNewUser('empty@example.test'));
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), []);
+});
+
+async function seedEvents() {
+  const { rows } = await db.query(`
+    INSERT INTO events (code, name, venue, category, starts_at, ticket_price, seats_available)
+    VALUES ('LATE', 'Closing concert', 'West Hall', 'Music', now() + interval '2 days', 18.00, 0),
+           ('PAST', 'Yesterday in concert', 'West Hall', 'Music', now() - interval '1 day', 12.00, 1),
+           ('SOON', 'Afternoon recital', 'East Hall', 'Music', now() + interval '1 day', 15.50, 4)
+    RETURNING id, code, starts_at
+  `);
+  return rows;
+}
+
+test('events lists only upcoming performances in date order with ticket details', async t => {
+  const token = await loginNewUser('calendar@example.test');
+  const seeds = await seedEvents();
+  t.after(() => db.query('DELETE FROM events WHERE code IN (\'LATE\', \'PAST\', \'SOON\')').then(() => {}));
+  const response = await getEvents(token);
+  assert.equal(response.status, 200);
+  const events = await response.json();
+  assert.deepEqual(events.map((event: { code: string }) => event.code), ['SOON', 'LATE']);
+  const first = seeds.find(row => row.code === 'SOON');
+  assert.deepEqual(events[0], {
+    id: first.id, code: 'SOON', name: 'Afternoon recital', venue: 'East Hall', category: 'Music',
+    startsAt: first.starts_at.toISOString(), ticketPrice: '15.50', seatsAvailable: 4,
+  });
+});
