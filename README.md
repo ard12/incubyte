@@ -16,6 +16,12 @@ npm run dev:api
 
 In a second terminal, run `npm run dev:web` and open the URL Vite prints (usually http://127.0.0.1:5173). Vite forwards requests under `/api` to Express on port 3000. Run `npm run build` to check the TypeScript and build the SPA. Use `docker compose stop db` to stop the development database and keep its data.
 
+## Registration tests
+
+Run `npx playwright install chromium` once, then `npm test`. If Google Chrome is already installed, PowerShell users can set `$env:PLAYWRIGHT_CHANNEL='chrome'` for the current session and skip the browser download. On Linux, `npx playwright install --with-deps chromium` installs the required browser libraries as well.
+
+The tests start a temporary native PostgreSQL 17 server, run the application's migrations, and exercise Express over HTTP. A browser test submits the React form through Vite's API proxy. Each run creates a separate on-disk database and removes it at shutdown. Run the tests under a regular OS user.
+
 ## My AI Usage
 
 OpenAI Codex read the visible assessment, scaffolded the project and configured its tooling. The commit history records each AI-assisted change and credits the tool. Keeping test and implementation commits separate makes it possible to check the observed failure independently.
