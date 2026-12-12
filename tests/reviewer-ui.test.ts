@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { loginPage } from './browser-support.ts';
 import { account, request, seeded } from './fixtures.ts';
-import { openBookingSite } from './support.ts';
+import { db, openBookingSite } from './support.ts';
 
 test('View receipt focuses the purchased booking even after a newer booking for the same event', async t => {
   const event = await seeded({ name: 'Repeat performance' });
@@ -33,4 +33,35 @@ test('View receipt focuses the purchased booking even after a newer booking for 
   await page.getByRole('button', { name: 'My bookings', exact: true }).click();
   await receipts.nth(1).waitFor();
   assert.equal(await page.locator(':focus').textContent(), 'My bookings');
+});
+
+test('a stale last-seat purchase explains the rejection and the customer can keep browsing', async t => {
+  const event = await seeded({ name: 'Last seat recital', seatsAvailable: 1 });
+  const next = await seeded({ name: 'Afternoon encore' });
+  const first = await openBookingSite(t), second = await openBookingSite(t);
+  await loginPage(first, (await account()).email);
+  await loginPage(second, (await account()).email);
+  const winner = first.getByRole('listitem').filter({ hasText: event.name });
+  const stale = second.getByRole('listitem').filter({ hasText: event.name });
+  for (const card of [winner, stale]) await card.getByText('Seats available: 1', { exact: true }).waitFor();
+  await winner.getByRole('button', { name: 'Book', exact: true }).click();
+  await winner.getByText('Booking confirmed.').waitFor();
+  const rejected = second.waitForResponse(r => r.url().endsWith('/events/' + event.id + '/book'));
+  await stale.getByRole('button', { name: 'Book', exact: true }).click();
+  assert.equal((await rejected).status(), 409);
+  await stale.getByText('Sold out', { exact: true }).waitFor();
+  assert.ok(await stale.getByRole('button', { name: 'Book', exact: true }).isDisabled());
+  assert.equal(await stale.getByRole('button', { name: 'View receipt' }).count(), 0);
+  const alert = stale.getByRole('alert');
+  await alert.waitFor();
+  assert.match(await alert.innerText(), /sold out/i);
+  assert.match(await alert.innerText(), /no tickets were booked/i);
+  await second.getByLabel('Event name', { exact: true }).fill(next.name);
+  await second.getByRole('button', { name: 'Search', exact: true }).click();
+  await stale.waitFor({ state: 'detached' });
+  assert.ok(await second.getByRole('listitem').filter({ hasText: next.name }).getByRole('button', { name: 'Book', exact: true }).isEnabled());
+  await second.getByRole('button', { name: 'My bookings' }).click();
+  await second.getByText('You have no bookings yet.').waitFor();
+  const result = await db.query('SELECT tickets,status FROM bookings WHERE event_id=$1', [event.id]);
+  assert.deepEqual(result.rows, [{ tickets: 1, status: 'confirmed' }]);
 });
