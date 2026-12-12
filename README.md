@@ -23,7 +23,7 @@ In a second terminal run `npm.cmd run dev:web`. Open the address printed by Vite
 1. Register an account in the browser, for example `organizer@example.test`, using your own password.
 2. In a terminal at the repository root, run `npm.cmd run admin:grant -- organizer@example.test`. This local operator command promotes an existing account using the configured database. Log in and choose **Manage events → New event**.
 3. Create a future concert with four seats and a ticket price of 18.75. The management screen also lets you edit details, add seats and delete an unused event.
-4. In a private browser window, register and log in with a different email. Open **Search and filter**, find the concert, select two tickets and choose **Book**. **My bookings** shows the confirmed booking and a total of 37.50.
+4. In a private browser window, register and log in with a different email. Open **Search and filter**, find the concert, select two tickets and choose **Book**. Choose **View receipt** to focus that purchase and verify the total of 37.50. **My bookings** opens the full history.
 5. Choose **Cancel booking**. Return to **Events** to see four available seats again. Each window keeps its own session.
 
 A new database starts empty. Demo and test customers supply their own credentials. The application creates regular users on public registration.
@@ -81,4 +81,4 @@ OpenAI Codex read the visible assessment, scaffolded the projects, wrote the tes
 
 For the visual redesign, three Codex planning agents audited the running screens and reviewed the result. ImageGen produced the three category prints. Codex optimized the assets, implemented the programme and ticket receipts, and exercised the keyboard and organizer journeys in Chrome.
 
-**Candidate handoff.** Add your own reflection on how the assistance affected your workflow. Before submission, place the complete native exports or full share links for every assessment chat in `prompts/`, including this session after it ends. The assessment permits redacting credentials, personal information and local paths. The final submission choice (public repository or verified Git bundle) remains with the candidate.
+**Candidate handoff.** Add your own reflection here on how AI assistance affected your workflow. Incubyte clarified that the development chat is the session to submit. Place its final export in `prompts/` when the session is complete. The assessment permits redacting credentials, personal information and local paths. The final submission choice (public repository or verified Git bundle) remains with the candidate.

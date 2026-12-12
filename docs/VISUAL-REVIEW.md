@@ -28,7 +28,9 @@ All three auditors inspected the redesigned screens. The second review found cli
 
 The organizer auditor also checked the roster and editor at 320px. Both fit the viewport. Opening and closing an editor returned focus to the correct control.
 
-## Verification on 12 December 2026
+## Historical redesign verification on 12 December 2026
+
+The final reviewer walkthrough includes the subsequent receipt and last-seat fixes and the latest suite results. [Latest verification report](TEST-REPORT.md)
 
 | Check | Result |
 | --- | --- |
