@@ -4,6 +4,7 @@ import { type Page } from 'playwright';
 import { mkdir } from 'node:fs/promises';
 import { account, seeded, seats } from './fixtures.ts';
 import { db, openBookingSite } from './support.ts';
+import { request } from './fixtures.ts';
 import { loginPage, fillEvent, showYear } from './browser-support.ts';
 
 async function capture(page: Page, name: string) {
@@ -15,6 +16,29 @@ async function capture(page: Page, name: string) {
     animations: 'disabled',
   });
 }
+
+test('booking and cancellation controls close at the exact start in an open tab', async t => {
+  const base = Date.now();
+  const start = base + 60123;
+  const event = await seeded({name:'Boundary recital', startsAt:new Date(start).toISOString()});
+  const customer = await account();
+  assert.equal((await request('events/'+event.id+'/book',customer.token,'POST',{tickets:1})).status,201);
+  for (const screen of ['Events','My bookings']) {
+    const page = await openBookingSite(t);
+    await page.clock.install({time:new Date(base-2000)});
+    await page.clock.pauseAt(new Date(base));
+    await loginPage(page,customer.email);
+    if (screen==='My bookings') await page.getByRole('button',{name:screen}).click();
+    const row = page.getByRole('listitem').filter({hasText:'Boundary recital'});
+    const control = row.getByRole('button',{name:screen==='Events'?'Book':'Cancel booking',exact:true});
+    await control.waitFor();
+    await page.clock.fastForward(60122);
+    assert.ok(await control.isEnabled());
+    await page.clock.runFor(1);
+    if (screen==='Events') assert.ok(await control.isDisabled());
+    else assert.equal(await control.count(),0);
+  }
+});
 
 test('admin publishes an event and a customer searches, books and cancels it', async (t) => {
   const admin = await account('admin'),
