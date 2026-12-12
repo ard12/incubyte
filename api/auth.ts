@@ -1,10 +1,28 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { verify } from '@node-rs/argon2';
-import type { Express } from 'express';
+import type { Express, RequestHandler } from 'express';
 import type { Pool } from 'pg';
 
-export function tokenHash(token: string) {
+function tokenHash(token: string) {
   return createHash('sha256').update(token).digest();
+}
+
+export function requireSession(db: Pool): RequestHandler {
+  return async (req, res, next) => {
+    const token = /^Bearer ([A-Za-z0-9_-]{43})$/i.exec(req.get('Authorization') ?? '')?.[1];
+    if (token) {
+      const { rows } = await db.query(
+        'SELECT user_id FROM sessions WHERE token_hash = $1 AND expires_at > now()',
+        [tokenHash(token)],
+      );
+      if (rows.length) {
+        res.locals.userId = rows[0].user_id;
+        next();
+        return;
+      }
+    }
+    res.set('WWW-Authenticate', 'Bearer').status(401).json({ error: 'Please log in.' });
+  };
 }
 
 export function registerLogin(app: Express, db: Pool) {
