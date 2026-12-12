@@ -1,1 +1,5 @@
 @import "tailwindcss";
+
+body { font-family: "Inter", system-ui, sans-serif; }
+input { @apply w-full rounded-md border border-[#87988a] bg-white px-3 py-2.5 font-normal; }
+:focus-visible { outline: 3px solid #457248; outline-offset: 3px; }
