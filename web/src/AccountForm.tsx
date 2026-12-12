@@ -1,81 +1,116 @@
-import { useState, type FormEvent } from 'react';
+import { useLayoutEffect, useRef, useState, type FormEvent } from 'react';
+import { Brand } from './Programme.tsx';
 
 type Props = ({ mode: 'register' } | { mode: 'login'; onLogin: (token: string) => void }) & {
   onNavigate: (route: string) => void;
+  email: string;
+  onRegistered: (email: string) => void;
 };
 
 export function AccountForm(props: Props) {
   const [pending, setPending] = useState(false);
-  const [message, setMessage] = useState('');
+  const [success, setSuccess] = useState(false);
   const [error, setError] = useState('');
-
+  const next = useRef<HTMLAnchorElement>(null);
+  const initial = useRef<HTMLInputElement>(null);
   const registering = props.mode === 'register';
+  useLayoutEffect(() => {
+    if (success) next.current?.focus();
+    else if (!registering) initial.current?.focus({ preventScroll: true });
+  }, [success, registering]);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const form = event.currentTarget;
-    const fields = new FormData(form);
-    setMessage('');
+    const fields = new FormData(event.currentTarget);
     setError('');
     setPending(true);
     try {
-      const response = await fetch(`/api/auth/${props.mode}`, {
+      const response = await fetch('/api/auth/' + props.mode, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email: fields.get('email'), password: fields.get('password') }),
       });
-      if (props.mode === 'login' && response.ok) {
-        const { token } = await response.json();
-        props.onLogin(token);
-      } else if (registering && response.status === 201) {
-        form.reset();
-        setMessage('Account created.');
-      } else {
-        const details = await response.json().catch(() => ({}));
-        setError(details.error ?? 'Please try again.');
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error ?? 'Please try again.');
+      if (props.mode === 'login') props.onLogin(result.token);
+      else {
+        props.onRegistered(String(fields.get('email')).trim());
+        setSuccess(true);
       }
-    } catch {
-      setError('Could not reach the booking service. Please try again.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not reach the booking service.');
     } finally {
       setPending(false);
     }
   }
-
+  const link = (
+    <a
+      ref={next}
+      href={registering ? '#login' : '#register'}
+      onClick={(event) => {
+        if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey)
+          props.onNavigate(event.currentTarget.hash);
+      }}
+    >
+      {registering ? 'Log in' : 'Create an account'}
+    </a>
+  );
   return (
-    <main className="grid min-h-svh place-items-center bg-[#e9eee7] p-5 text-[#172d24]">
-      <section aria-labelledby="title" className="w-full max-w-md overflow-hidden rounded-xl border border-[#bfccbf] bg-[#fffdf4] shadow-lg">
-        <header className="flex items-center gap-3 border-b border-dashed border-[#a5afa4] px-8 py-5 font-semibold">
-          <span aria-hidden="true" className="grid size-8 place-items-center rounded-full bg-[#d3ec6a]">↗</span>
-          Event Ticket Booking
-        </header>
-        <div className="p-8 sm:p-10">
-          <h1 id="title" className="mb-8 font-serif text-4xl tracking-tight">{registering ? 'Create an account' : 'Log in'}</h1>
-          <form onSubmit={submit} className="grid gap-5">
-            <label className="grid gap-2 font-medium">
-              Email
-              <input name="email" type="email" autoComplete="email" maxLength={254} required />
-            </label>
-            <label className="grid gap-2 font-medium">
-              Password
-              <input name="password" type="password" autoComplete={registering ? 'new-password' : 'current-password'}
-                minLength={registering ? 8 : undefined} aria-describedby={registering ? 'password-hint' : undefined} required />
-              {registering && <span id="password-hint" className="text-sm font-normal text-[#526256]">Use at least 8 characters.</span>}
-            </label>
-            <button disabled={pending} className="mt-2 rounded-md bg-[#214d39] px-5 py-3 font-semibold text-white hover:bg-[#173c2b] disabled:opacity-60">
-              {registering ? 'Create account' : 'Log in'}
-            </button>
-          </form>
-          <p role="status" className="font-medium empty:hidden mt-5">{message}</p>
-          {error && <p role="alert" className="mt-5 text-[#8c3026]">{error}</p>}
-          <a className="mt-6 inline-block font-medium underline underline-offset-4" href={registering ? '#login' : '#register'}
-            onClick={event => {
-              if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
-                props.onNavigate(event.currentTarget.hash);
-              }
-            }}>
-            {registering ? 'Log in' : 'Create an account'}
-          </a>
+    <div className="frame">
+      <header className="masthead">
+        <Brand />
+      </header>
+      <main className="auth-layout">
+        <section className="auth-copy" aria-labelledby="auth-heading">
+          <h1 id="auth-heading">{registering ? 'Create an account' : 'Log in'}</h1>
+          {success ? (
+            <>
+              <p role="status">Account created.</p>
+              <p className="auth-next">Continue with {props.email}.</p>
+              {link}
+            </>
+          ) : (
+            <>
+              <form onSubmit={submit} className="auth-form">
+                <label>
+                  Email
+                  <input
+                    type="email"
+                    name="email"
+                    autoComplete="email"
+                    maxLength={254}
+                    required
+                    defaultValue={props.email}
+                    ref={!props.email ? initial : undefined}
+                  />
+                </label>
+                <label>
+                  Password
+                  <input
+                    type="password"
+                    name="password"
+                    autoComplete={registering ? 'new-password' : 'current-password'}
+                    minLength={registering ? 8 : undefined}
+                    required
+                    aria-describedby={registering ? 'password-hint' : undefined}
+                    ref={props.email ? initial : undefined}
+                  />
+                </label>
+                {registering && <small id="password-hint">Use at least 8 characters.</small>}
+                {error && <p role="alert">{error}</p>}
+                <button className="primary" disabled={pending}>
+                  {registering ? 'Create account' : 'Log in'}
+                </button>
+              </form>
+              <p className="auth-switch">
+                {registering ? 'Already registered?' : 'New to Box Office?'} {link}
+              </p>
+            </>
+          )}
+        </section>
+        <div className="auth-art" aria-hidden="true">
+          <img alt="" src="/art/strings.webp" width="960" height="640" />
         </div>
-      </section>
-    </main>
+      </main>
+    </div>
   );
 }

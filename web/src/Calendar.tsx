@@ -1,14 +1,19 @@
-import { useState, type FormEvent } from 'react';
-import {
-  dateFormat,
-  useAction,
-  useEventClock,
-  useRemote,
-  type Api,
-  type BookingEvent,
-} from './service.ts';
+import { useLayoutEffect, useRef, useState, type FormEvent } from 'react';
+import { EventArt, PageTitle } from './Programme.tsx';
+import { useAction, useEventClock, useRemote, type Api, type BookingEvent } from './service.ts';
 
-function Search({ apply }: { apply: (query: string) => void }) {
+function Search({ apply, resetVersion }: { apply: (q: string) => void; resetVersion: number }) {
+  const [expanded, setExpanded] = useState(false);
+  const toggle = useRef<HTMLButtonElement>(null);
+  const searchInput = useRef<HTMLInputElement>(null);
+  const form = useRef<HTMLFormElement>(null);
+  useLayoutEffect(() => {
+    if (resetVersion) {
+      form.current?.reset();
+      setExpanded(false);
+      searchInput.current?.focus();
+    }
+  }, [resetVersion]);
   function search(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const params = new URLSearchParams();
@@ -25,125 +30,231 @@ function Search({ apply }: { apply: (query: string) => void }) {
       } else params.set(key, value);
     }
     apply(params.toString());
+    if (expanded) {
+      setExpanded(false);
+      toggle.current?.focus();
+    }
   }
   return (
-    <details className="filters">
-      <summary>Search and filter</summary>
-      <form onSubmit={search} onReset={() => apply('')}>
-        <div className="search-grid">
-          {(
-            [
-              ['name', 'Event name', 'text'],
-              ['venue', 'Venue', 'text'],
-              ['category', 'Category', 'text'],
-              ['from', 'From date', 'date'],
-              ['to', 'To date', 'date'],
-              ['minPrice', 'Minimum price', 'number'],
-              ['maxPrice', 'Maximum price', 'number'],
-            ] as const
-          ).map(([key, label, type]) => (
-            <label key={key}>
-              {label}
-              <input
-                name={key}
-                type={type}
-                min={type === 'number' ? '0' : undefined}
-                step={type === 'number' ? '0.01' : undefined}
-              />
-            </label>
-          ))}
-        </div>
-        <div className="controls">
-          <button className="primary">Search</button>
-          <button type="reset">Clear filters</button>
-        </div>
-      </form>
-    </details>
+    <form className="filter-form" ref={form} onSubmit={search} role="search">
+      <label className="name-search">
+        <span className="sr-only">Event name</span>
+        <span className="search-icon" aria-hidden="true" />
+        <input ref={searchInput} name="name" type="search" placeholder="Find an event by name" />
+      </label>
+      <button className="search-submit">Search</button>
+      <button
+        ref={toggle}
+        type="button"
+        className="filter-toggle"
+        aria-controls="advanced-filters"
+        aria-expanded={expanded}
+        onClick={() => setExpanded(!expanded)}
+      >
+        Search and filter
+      </button>
+      <div className="filter-fields" id="advanced-filters" hidden={!expanded}>
+        {(
+          [
+            ['venue', 'Venue', 'text'],
+            ['category', 'Category', 'text'],
+            ['from', 'From date', 'date'],
+            ['to', 'To date', 'date'],
+            ['minPrice', 'Minimum price', 'number'],
+            ['maxPrice', 'Maximum price', 'number'],
+          ] as const
+        ).map(([key, label, type]) => (
+          <label key={key}>
+            {label}
+            <input
+              name={key}
+              type={type}
+              min={type === 'number' ? '0' : undefined}
+              step={type === 'number' ? '0.01' : undefined}
+            />
+          </label>
+        ))}
+        <button className="primary">Apply filters</button>
+        <button
+          type="button"
+          onClick={() => {
+            form.current?.reset();
+            apply('');
+            setExpanded(false);
+            searchInput.current?.focus();
+          }}
+        >
+          Clear filters
+        </button>
+      </div>
+    </form>
   );
 }
 
-export function Calendar({ api }: { api: Api }) {
-  const [query, setQuery] = useState('');
-  const [revision, refresh] = useState(0);
+function subtotal(unit: string, quantity: number) {
+  const [whole, fraction = ''] = unit.split('.');
+  const cents = (BigInt(whole) * 100n + BigInt(fraction.padEnd(2, '0'))) * BigInt(quantity);
+  return String(cents / 100n) + '.' + String(cents % 100n).padStart(2, '0');
+}
+
+function Purchase({
+  event,
+  started,
+  api,
+  refresh,
+  onBookings,
+}: {
+  event: BookingEvent;
+  started: boolean;
+  api: Api;
+  refresh: () => void;
+  onBookings: () => void;
+}) {
+  const [count, setCount] = useState('1');
+  const action = useAction();
+  const next = useRef<HTMLButtonElement>(null);
+  const unavailable = started || event.seatsAvailable === 0;
+  const tickets = Number(count);
+  const valid = Number.isSafeInteger(tickets) && tickets > 0 && tickets <= event.seatsAvailable;
+  useLayoutEffect(() => {
+    if (action.notice) next.current?.focus();
+  }, [action.notice]);
+  return (
+    <div className="ticket-purchase">
+      <div className="sale-facts">
+        <strong>{event.ticketPrice === '0.00' ? 'Free' : event.ticketPrice + ' / ticket'}</strong>
+        <span>
+          {started
+            ? 'Event started'
+            : unavailable
+              ? 'Sold out'
+              : 'Seats available: ' + event.seatsAvailable}
+        </span>
+      </div>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!valid || unavailable) return;
+          void action.run(async () => {
+            try {
+              await api('events/' + event.id + '/book', 'POST', { tickets });
+            } finally {
+              refresh();
+            }
+          }, 'Booking confirmed.');
+        }}
+        className="buy-line"
+      >
+        {!unavailable && (
+          <>
+            <label>
+              Tickets
+              <input
+                type="number"
+                name="tickets"
+                min="1"
+                max={event.seatsAvailable}
+                required
+                value={count}
+                onChange={(ev) => setCount(ev.target.value)}
+              />
+            </label>
+            <output>
+              {valid ? 'Total ' + subtotal(event.ticketPrice, tickets) : 'Choose a valid quantity'}
+            </output>
+          </>
+        )}
+        <button className="primary" disabled={unavailable || action.pending}>
+          Book
+        </button>
+      </form>
+      {action.error && <p role="alert">{action.error}</p>}
+      {action.notice && (
+        <div className="booking-notice">
+          <p role="status">{action.notice}</p>
+          <button ref={next} className="text-action" onClick={onBookings}>
+            View receipt
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function Calendar({ api, onBookings }: { api: Api; onBookings: () => void }) {
+  const [query, setQuery] = useState(''),
+    [revision, refresh] = useState(0),
+    [reset, setReset] = useState(0);
   const list = useRemote<BookingEvent[]>(
     api,
     query ? 'events/search?' + query : 'events',
     revision,
   );
-  const action = useAction();
   const now = useEventClock(list.data);
+  function clear() {
+    setQuery('');
+    setReset((n) => n + 1);
+  }
   return (
     <>
-      <h1>Upcoming events</h1>
-      <Search apply={setQuery} />
-      {action.error && <p role="alert">{action.error}</p>}
-      <p role="status">{action.notice}</p>
+      <div className="title-line">
+        <PageTitle>Upcoming events</PageTitle>
+        {list.data && (
+          <span className="count">
+            {list.data.length} {list.data.length === 1 ? 'event' : 'events'}
+          </span>
+        )}
+      </div>
+      <Search apply={setQuery} resetVersion={reset} />
+      {query && (
+        <div className="applied">
+          Filtered results{' '}
+          <button className="text-action" onClick={clear}>
+            Clear filters
+          </button>
+        </div>
+      )}
       {list.error ? (
         <p role="alert">{list.error}</p>
       ) : !list.data ? (
-        <p>Loading events…</p>
+        <p role="status">Loading events…</p>
       ) : !list.data.length ? (
-        <p className="empty-state">
-          {query ? 'No events match these filters.' : 'No upcoming events.'}
-        </p>
+        <div className="empty-state">
+          <p className="empty-title">{query ? 'No events match these filters.' : 'No upcoming events.'}</p>
+          {query && <button onClick={clear}>Show all events</button>}
+        </div>
       ) : (
-        <ul className="records">
+        <ul className="lineup">
           {list.data.map((event) => {
-            const date = new Date(event.startsAt),
-              started = date.getTime() <= now;
-            const unavailable = started || event.seatsAvailable === 0;
+            const date = new Date(event.startsAt);
             return (
-              <li className="event-row" key={event.id}>
-                <div className="date-stamp" aria-hidden="true">
-                  <span>{date.toLocaleDateString(undefined, { month: 'short' })}</span>
-                  <b>{date.getDate()}</b>
-                </div>
-                <div className="event-copy">
-                  <div className="eyebrow">{event.category}</div>
+              <li key={event.id} className="event-card">
+                <EventArt category={event.category} />
+                <div className="bill-copy">
+                  <div className="event-meta">
+                    <time dateTime={event.startsAt}>
+                      {date.toLocaleDateString(undefined, {
+                        weekday: 'short',
+                        month: 'short',
+                        day: 'numeric',
+                        year: 'numeric',
+                      })}
+                    </time>
+                    <span>{event.category}</span>
+                  </div>
                   <h2>{event.name}</h2>
-                  <p>{event.venue}</p>
-                  <time dateTime={event.startsAt}>{dateFormat.format(date)}</time>
-                  <p>
-                    {started
-                      ? 'Event started'
-                      : unavailable
-                        ? 'Sold out'
-                        : 'Seats available: ' + event.seatsAvailable}
+                  <p className="venue">
+                    {event.venue} <span aria-hidden="true">/</span>{' '}
+                    {date.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}
                   </p>
                 </div>
-                <form
-                  className="purchase"
-                  onSubmit={(ev) => {
-                    ev.preventDefault();
-                    const tickets = Number(new FormData(ev.currentTarget).get('tickets'));
-                    void action.run(async () => {
-                      try {
-                        await api('events/' + event.id + '/book', 'POST', { tickets });
-                      } finally {
-                        refresh((n) => n + 1);
-                      }
-                    }, 'Booking confirmed.');
-                  }}
-                >
-                  <strong>Ticket price {event.ticketPrice}</strong>
-                  <div className="controls">
-                    <label>
-                      Tickets
-                      <input
-                        type="number"
-                        name="tickets"
-                        min="1"
-                        max={event.seatsAvailable}
-                        defaultValue="1"
-                        required
-                        disabled={unavailable}
-                      />
-                    </label>
-                    <button className="primary" disabled={action.pending || unavailable}>
-                      Book
-                    </button>
-                  </div>
-                </form>
+                <Purchase
+                  event={event}
+                  started={date.getTime() <= now}
+                  api={api}
+                  onBookings={onBookings}
+                  refresh={() => refresh((n) => n + 1)}
+                />
               </li>
             );
           })}

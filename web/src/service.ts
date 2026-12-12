@@ -28,7 +28,8 @@ export function useEventClock(events: { startsAt: string }[] | null) {
         if (start > current && start < next) next = start;
       }
       // Browser timeout delays are limited to a signed 32-bit integer.
-      if (Number.isFinite(next)) timer = window.setTimeout(schedule, Math.min(next - current, 2147483647));
+      if (Number.isFinite(next))
+        timer = window.setTimeout(schedule, Math.min(next - current, 2147483647));
     }
     schedule();
     document.addEventListener('visibilitychange', schedule);
@@ -64,22 +65,21 @@ export function bookingApi(token: string, onExpired: () => void): Api {
 }
 
 export function useRemote<T>(api: Api, path: string, revision = 0) {
-  const [data, setData] = useState<T | null>(null);
+  const [result, setResult] = useState<{ path: string; data: T } | null>(null);
   const [error, setError] = useState('');
   useEffect(() => {
     const controller = new AbortController();
-    setData(null);
     setError('');
     api<T>(path, 'GET', undefined, controller.signal)
       .then((result) => {
-        if (!controller.signal.aborted) setData(result);
+        if (!controller.signal.aborted) setResult({ path, data: result });
       })
       .catch((err) => {
         if (!controller.signal.aborted) setError(err.message);
       });
     return () => controller.abort();
   }, [api, path, revision]);
-  return { data, error };
+  return { data: result?.path === path ? result.data : null, error };
 }
 
 export function useAction() {

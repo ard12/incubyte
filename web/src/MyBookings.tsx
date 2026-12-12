@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { PageTitle } from './Programme.tsx';
 import { dateFormat, useRemote, useAction, useEventClock, type Api } from './service.ts';
 
 type Booking = {
@@ -12,63 +13,98 @@ type Booking = {
   bookedAt: string;
   status: 'confirmed' | 'cancelled';
 };
+function Receipt({
+  item,
+  now,
+  api,
+  refresh,
+}: {
+  item: Booking;
+  now: number;
+  api: Api;
+  refresh: () => void;
+}) {
+  const action = useAction();
+  const title = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (action.notice && item.status === 'cancelled') title.current?.focus();
+  }, [action.notice, item.status]);
+  return (
+    <li className="receipt">
+      <div className="receipt-main">
+        <div className={'receipt-state ' + item.status}>
+          {item.status === 'confirmed' ? 'Confirmed' : 'Cancelled'}
+        </div>
+        <h2 ref={title} tabIndex={-1}>
+          {item.name}
+        </h2>
+        <p>{item.venue}</p>
+        <time dateTime={item.startsAt}>{dateFormat.format(new Date(item.startsAt))}</time>
+        <small>Booked {dateFormat.format(new Date(item.bookedAt))}</small>
+      </div>
+      <div className="receipt-stub">
+        <p>
+          {item.tickets} {item.tickets === 1 ? 'ticket' : 'tickets'} × {item.ticketPrice}
+        </p>
+        <strong>Total {item.totalPrice}</strong>
+        {item.status === 'confirmed' && Date.parse(item.startsAt) > now && (
+          <>
+            <button
+              className="text-action"
+              disabled={action.pending}
+              aria-describedby={'return-' + item.id}
+              onClick={() =>
+                void action.run(async () => {
+                  try {
+                    await api('bookings/' + item.id + '/cancel', 'POST');
+                  } finally {
+                    refresh();
+                  }
+                }, 'Booking cancelled.')
+              }
+            >
+              Cancel booking
+            </button>
+            <small id={'return-' + item.id}>
+              Cancellation returns {item.tickets} {item.tickets === 1 ? 'seat' : 'seats'}.
+            </small>
+          </>
+        )}
+        {action.notice && <p role="status">{action.notice}</p>}
+        {action.error && <p role="alert">{action.error}</p>}
+      </div>
+    </li>
+  );
+}
 
-export function MyBookings({ api }: { api: Api }) {
+export function MyBookings({ api, onBrowse }: { api: Api; onBrowse: () => void }) {
   const [revision, refresh] = useState(0);
   const { data, error } = useRemote<Booking[]>(api, 'bookings/me', revision);
-  const action = useAction();
   const now = useEventClock(data);
   return (
     <>
-      <h1>My bookings</h1>
-      {action.error && <p role="alert">{action.error}</p>}
-      <p role="status">{action.notice}</p>
+      <div className="title-line">
+        <PageTitle>My bookings</PageTitle>
+      </div>
       {error ? (
         <p role="alert">{error}</p>
       ) : !data ? (
         <p>Loading bookings…</p>
       ) : !data.length ? (
-        <p className="empty-state">You have no bookings yet.</p>
+        <div className="empty-state">
+          <h2>You have no bookings yet.</h2>
+          <button onClick={onBrowse}>Browse events</button>
+        </div>
       ) : (
-        <ul className="records">
+        <ul className="receipts">
           {data.map((item) => (
-            <li key={item.id} className="booking-record">
-              <div className="eyebrow">
-                {item.status === 'confirmed' ? 'Confirmed' : 'Cancelled'}
-              </div>
-              <h2>{item.name}</h2>
-              <p>
-                {item.venue} · {dateFormat.format(new Date(item.startsAt))}
-              </p>
-              <dl className="receipt">
-                <div>
-                  <dt>Tickets</dt>
-                  <dd>{item.tickets}</dd>
-                </div>
-                <div>
-                  <dt>Price per ticket</dt>
-                  <dd>{item.ticketPrice}</dd>
-                </div>
-              </dl>
-              <strong>Total {item.totalPrice}</strong>
-              <p className="muted">Booked {dateFormat.format(new Date(item.bookedAt))}</p>
-              {item.status === 'confirmed' && Date.parse(item.startsAt) > now && (
-                <button
-                  disabled={action.pending}
-                  onClick={() =>
-                    void action.run(async () => {
-                      try {
-                        await api('bookings/' + item.id + '/cancel', 'POST');
-                      } finally {
-                        refresh((n) => n + 1);
-                      }
-                    }, 'Booking cancelled.')
-                  }
-                >
-                  Cancel booking
-                </button>
-              )}
-            </li>
+            <Receipt
+              key={item.id}
+              item={item}
+              now={now}
+              api={api}
+              refresh={() => refresh((n) => n + 1)}
+            />
           ))}
         </ul>
       )}

@@ -9,8 +9,8 @@ import { after, before, type TestContext } from 'node:test';
 import EmbeddedPostgres from 'embedded-postgres';
 import getPort from 'get-port';
 import { Pool } from 'pg';
-import { chromium } from 'playwright';
-import { createServer } from 'vite';
+import { chromium, type Browser } from 'playwright';
+import { createServer, type ViteDevServer } from 'vite';
 import { createApp } from '../api/app.ts';
 import { migrate } from '../api/database.ts';
 
@@ -18,6 +18,8 @@ let postgres: EmbeddedPostgres;
 let databaseDir: string;
 export let db: Pool;
 let api: Server;
+let web: ViteDevServer | undefined;
+let browser: Browser | undefined;
 export let apiUrl: string;
 
 before(async () => {
@@ -40,6 +42,8 @@ before(async () => {
 });
 
 after(async () => {
+  await browser?.close();
+  await web?.close();
   if (api?.listening) await new Promise<void>(resolve => api.close(() => resolve()));
   await db?.end();
   await postgres?.stop();
@@ -54,16 +58,18 @@ after(async () => {
 });
 
 export async function openBookingSite(t: TestContext) {
-  const web = await createServer({
-    configFile: 'web/vite.config.ts',
-    server: { port: 0, proxy: { '/api': apiUrl }, hmr: false },
-    logLevel: 'error',
-  });
-  t.after(() => web.close());
-  await web.listen();
-  const browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL });
-  t.after(() => browser.close());
-  const page = await browser.newPage();
+  if (!web) {
+    web = await createServer({
+      configFile: 'web/vite.config.ts',
+      server: { port: 0, proxy: { '/api': apiUrl }, hmr: false, watch: null },
+      logLevel: 'error',
+    });
+    await web.listen();
+  }
+  browser ??= await chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL });
+  const context = await browser.newContext();
+  t.after(() => context.close());
+  const page = await context.newPage();
   page.setDefaultTimeout(5000);
   await page.goto(web.resolvedUrls!.local[0]);
   return page;
