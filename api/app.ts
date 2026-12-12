@@ -1,10 +1,12 @@
 import express from 'express';
 import { hash } from '@node-rs/argon2';
 import type { Pool } from 'pg';
+import { registerLogin } from './login.ts';
 
 export function createApp(db: Pool) {
   const app = express();
   app.use(express.json());
+  registerLogin(app, db);
   app.post('/api/auth/register', async (req, res) => {
     const { email, password } = req.body ?? {};
     const address = typeof email === 'string' ? email.trim().toLowerCase() : '';
