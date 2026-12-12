@@ -9,7 +9,7 @@
     "dev:web": "vite --config web/vite.config.ts",
     "db:migrate": "node --env-file-if-exists=.env api/migrate.ts",
     "build": "tsc --noEmit && vite build --config web/vite.config.ts",
-    "test": "node --test tests/*.test.ts"
+    "test": "node --test --test-concurrency=1 tests/*.test.ts"
   },
   "dependencies": {
     "@node-rs/argon2": "^2.0.2",
