@@ -2,7 +2,7 @@
 
 ## Latest reviewer walkthrough · 12 December 2026
 
-**36 passed, 0 failed, 0 skipped, 0 cancelled in 127.85 seconds.** The full suite ran from the clean local clone with `PLAYWRIGHT_CHANNEL=chrome` and `npm.cmd test`. Both `npm.cmd run typecheck` and `npm.cmd run build` exited successfully. Vite transformed 35 modules.
+**36 passed, 0 failed, 0 skipped, 0 cancelled in 299.13 seconds.** This repeat walkthrough started from a new local clone outside the development repository, installed dependencies from the lockfile and used a fresh Compose volume. The full suite ran with `PLAYWRIGHT_CHANNEL=chrome` and `npm.cmd test`. Both `npm.cmd run typecheck` and `npm.cmd run build` exited successfully. Vite transformed 35 modules.
 
 | Reviewer check | Observed result |
 | --- | --- |
@@ -15,6 +15,8 @@
 The review services were stopped and the disposable Compose volume removed. The install completed with three moderate npm audit findings. Both behavior changes have separate failing-test and passing-implementation commits. [Browser regressions](../tests/reviewer-ui.test.ts)
 
 ## Historical runs
+
+The first reviewer walkthrough reproduced the receipt-focus and last-seat messaging issues. After the two test-first fixes, that run passed all 36 tests in 127.85 seconds and completed the two-role walkthrough in Chrome and Firefox.
 
 The visual redesign run passed 34 tests and captured the before-and-after screens. [Historical redesign review and screenshots](VISUAL-REVIEW.md)
 
