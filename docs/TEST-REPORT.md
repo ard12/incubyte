@@ -1,6 +1,8 @@
 # Assessment verification
 
-Review date: 12 December 2026. The final application revision is `3f33c3d`. The README and screenshots belong to the subsequent handoff commit.
+Review date: 12 December 2026. The original functional assessment revision is `3f33c3d`. The README and screenshots belong to the subsequent handoff commit.
+
+The later redesign review includes the current screenshots, browser coverage and test results. [Read the visual review](VISUAL-REVIEW.md).
 
 ## Commands and environment
 

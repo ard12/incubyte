@@ -1,8 +1,8 @@
-# Event Ticket Booking
+# Box Office · Event Ticket Booking
 
 A React and Tailwind SPA for browsing performances, reserving tickets and cancelling bookings. Administrators manage the event catalogue and inventory. The Express API uses PostgreSQL for accounts, sessions, events and booking history.
 
-![Upcoming event search](docs/screenshots/event-search.png)
+![The upcoming programme with original category prints and per-event ticket totals](docs/visual/after/discovery-desktop.png)
 
 ## Run locally
 
@@ -32,7 +32,7 @@ A new database starts empty. Demo and test customers supply their own credential
 | --- | --- |
 | ![Event editor](docs/screenshots/event-editor.png) | ![Confirmed mobile booking](docs/screenshots/my-bookings-mobile.png) |
 
-[Administrator catalogue screenshot](docs/screenshots/manage-events.png) · [Verification report](docs/TEST-REPORT.md)
+[Mobile programme](docs/visual/after/discovery-mobile.png) · [Administrator catalogue](docs/screenshots/manage-events.png) · [Visual review and before/after comparisons](docs/VISUAL-REVIEW.md) · [Assessment verification report](docs/TEST-REPORT.md)
 
 ## API
 
@@ -78,5 +78,7 @@ Alternatively install bundled Chromium with `npx playwright install chromium` an
 ## My AI Usage
 
 OpenAI Codex read the visible assessment, scaffolded the projects, wrote the tests and implemented the application. It ran each new group of failing tests before implementing the feature, kept Red and Green commits separate, and added its co-author trailer to the assisted commits. The browser tests caught a form-switch timing issue and a booking button that remained enabled between clock ticks at the start of an event. PostgreSQL tests drove the event-row locking and the capacity check needed to return previously booked seats. Codex also exercised the setup instructions from a clean source export. Screenshots come from the running application during the two-role browser test.
+
+For the visual redesign, three Codex planning agents audited the running screens and reviewed the result. ImageGen produced the three category prints. Codex optimized the assets, implemented the programme and ticket receipts, and exercised the keyboard and organizer journeys in Chrome.
 
 **Candidate handoff.** Add your own reflection on how the assistance affected your workflow. Before submission, place the complete native exports or full share links for every assessment chat in `prompts/`, including this session after it ends. The assessment permits redacting credentials, personal information and local paths. The final submission choice (public repository or verified Git bundle) remains with the candidate.
