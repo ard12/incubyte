@@ -1,5 +1,7 @@
 # Development conversation
 
+[Open the original Codex development chat](https://chatgpt.com/s/cx_6b1eb988b90c81918f9e007b8493c5b5)
+
 ## Prompt
 
 
