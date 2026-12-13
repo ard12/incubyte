@@ -1,7 +1,5 @@
 # Development prompts
 
-Selected prompts from the development session, edited for readability.
-
 ### Registration
 
 Start with registration so I can try one complete flow. Use React and Tailwind for the form, Express and TypeScript for the API, and PostgreSQL for storage. Write the failing test first. Check that the account is saved as a regular user even if the request asks for admin. Once it passes, show me how to run it locally.
