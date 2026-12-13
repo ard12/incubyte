@@ -83,7 +83,3 @@ The four linked screenshots were captured from the running two-role browser test
 | Exact browser start boundary found in review | cd71d46 | 3f33c3d |
 
 The first full review run passed all 29 behavior tests and hit two Windows file locks while removing temporary database directories. The fixture now waits and retries cleanup after PostgreSQL exits. The repeated 29-test suite passed at `93c989d`. The final browser boundary regression reproduced an enabled Book button between polling ticks. The UI now schedules its update at the next start time.
-
-## Submission handoff
-
-The candidate supplies their own reflection in the README and the final development-chat export in `prompts/` once the session ends. Incubyte identified the development chat as the session for submission. Publication, deployment and external submission remain separate decisions.

@@ -81,4 +81,6 @@ OpenAI Codex read the visible assessment, scaffolded the projects, wrote the tes
 
 For the visual redesign, three Codex planning agents audited the running screens and reviewed the result. ImageGen produced the three category prints. Codex optimized the assets, implemented the programme and ticket receipts, and exercised the keyboard and organizer journeys in Chrome.
 
-**Candidate handoff.** Add your own reflection here on how AI assistance affected your workflow. Incubyte clarified that the development chat is the session to submit. Place its final export in `prompts/` when the session is complete. The assessment permits redacting credentials, personal information and local paths. The final submission choice (public repository or verified Git bundle) remains with the candidate.
+I started with registration because I wanted to see one failing test, the code that fixed it, and a form I could try. After that I asked Codex to work through longer stretches so I could review a whole booking flow at once. The receipt was a good example of why that mattered. A purchase could succeed and “View receipt” could still take you to the whole booking list. Next time I’d ask for the two-bookings case earlier.
+
+[Selected development prompts](prompts/development-prompts.md)
