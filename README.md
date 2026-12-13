@@ -83,4 +83,4 @@ For the visual redesign, three Codex planning agents audited the running screens
 
 I started with registration because I wanted to see one failing test, the code that fixed it, and a form I could try. After that I asked Codex to work through longer stretches so I could review a whole booking flow at once. The receipt was a good example of why that mattered. A purchase could succeed and “View receipt” could still take you to the whole booking list. Next time I’d ask for the two-bookings case earlier.
 
-[Original Codex development chat](https://chatgpt.com/s/cx_6b1eb988b90c81918f9e007b8493c5b5) · [Development conversation](prompts/development-conversation.md) · [Development prompts](prompts/development-prompts.md)
+[Development conversation](prompts/development-conversation.md) · [Development prompts](prompts/development-prompts.md)
